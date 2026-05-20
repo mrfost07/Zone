@@ -1,0 +1,70 @@
+/*
+ * Leaflet visual overrides for the live preview map.
+ * Imported once globally so DivIcon HTML can reference these classes.
+ *
+ * Discipline:
+ *  - Pixel-art icons, scaled with crisp edges.
+ *  - A single elliptical ground shadow per pin — anchors it to the map (skeuomorphic touch).
+ *  - Popups use the "paper" material from the design system.
+ */
+
+.zone-pin {
+  position: relative;
+  /* Leaflet sets width/height inline via iconSize; we just style children. */
+}
+
+.zone-pin-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(14, 16, 20, 0.32);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.zone-pin svg {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  image-rendering: pixelated;
+}
+
+/* Paper popup */
+.zone-pin-popup .leaflet-popup-content-wrapper {
+  background: var(--paper-50);
+  color: var(--ink-900);
+  border-radius: var(--radius-3);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.6) inset,
+    0 12px 28px -12px rgba(60, 40, 20, 0.18),
+    0 0 0 1px rgba(60, 40, 20, 0.06);
+  padding: 0;
+}
+.zone-pin-popup .leaflet-popup-content {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-sans);
+  font-size: var(--text-14);
+  line-height: 1.45;
+}
+.zone-pin-popup .leaflet-popup-tip {
+  background: var(--paper-50);
+  box-shadow: 0 0 0 1px rgba(60, 40, 20, 0.06);
+}
+
+.zone-pin-popup__meta {
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+.zone-pin-popup__body {
+  margin: 0;
+  word-break: break-word;
+}

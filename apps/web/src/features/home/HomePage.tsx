@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PixelGlobe } from './PixelGlobe';
+import { LivePreviewMap } from './LivePreviewMap';
 import styles from './HomePage.module.css';
 
 /**
@@ -81,12 +82,12 @@ export function HomePage() {
         <h2 id="preview-title" className={styles.sectionTitle}>
           Live, right now
         </h2>
-        <div className={styles.previewFrame} aria-label="Live preview placeholder">
-          <p className="mono-hud">[ live preview map mounts here in step 5.5 ]</p>
+        <LivePreviewMap />
+        <div className={styles.previewCta}>
+          <Link to="/map">
+            <Button variant="metal">Open the full map</Button>
+          </Link>
         </div>
-        <Link to="/map">
-          <Button variant="metal">Open the full map</Button>
-        </Link>
       </section>
 
       <section className={styles.principles} aria-labelledby="principles-title">

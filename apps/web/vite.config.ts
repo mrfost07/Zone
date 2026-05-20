@@ -24,7 +24,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          leaflet: ['leaflet', 'react-leaflet'],
+          leaflet: ['leaflet'],
           vendor: ['react', 'react-dom'],
         },
       },

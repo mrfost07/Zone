@@ -6,6 +6,9 @@
 @import '@fontsource/space-grotesk/500.css';
 @import '@fontsource/space-grotesk/700.css';
 
+/* Leaflet visual overrides (paper popups, pixel pin classes). */
+@import '../features/home/leaflet-overrides.css';
+
 *,
 *::before,
 *::after {
