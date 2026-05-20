@@ -17,6 +17,7 @@ model User {
   handle       String    @unique
   email        String?   @unique
   passwordHash String?
+  role         String    @default("user")
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -65,12 +66,14 @@ model Pin {
   updatedAt DateTime @updatedAt
   expiresAt DateTime?
   deletedAt DateTime?
+  hiddenAt  DateTime?
 
   reactions Reaction[]
   reports   Report[]
 
   @@index([roomId, createdAt])
   @@index([authorId])
+  @@index([hiddenAt])
 }
 
 model Message {

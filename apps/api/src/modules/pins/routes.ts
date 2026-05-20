@@ -4,12 +4,29 @@ import {
   BoundingBoxSchema,
   CreatePinInputSchema,
   PIN_TYPES,
-  PinQuerySchema,
   RATE_LIMITS,
   LIMITS,
 } from '@zone/shared';
 import { PinRepository } from './repo.js';
 import { PinService, PinValidationError } from './service.js';
+import { verifyChallenge } from '../../lib/pow.js';
+import { checkAndRecord } from '../../lib/spam-guard.js';
+
+const BboxQueryStringSchema = {
+  type: 'object',
+  properties: {
+    bbox: { type: 'string' },
+    roomId: { type: 'string' },
+    type: { type: 'string', enum: PIN_TYPES as unknown as string[] },
+    limit: { type: 'string' },
+  },
+  additionalProperties: false,
+};
+
+/** Inbound captcha solution attached to anonymous-user pin creates. */
+const CaptchaSolutionSchema = z
+  .object({ challenge: z.string().length(32), nonce: z.string().min(1).max(64) })
+  .strict();
 
 /**
  * Pin routes.
@@ -49,10 +66,37 @@ export async function pinRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     async (req, reply) => {
-      const parsed = CreatePinInputSchema.safeParse(req.body);
+      // Body shape: CreatePinInput plus an optional `captcha` field for anon users.
+      const body = req.body as { captcha?: unknown } & Record<string, unknown>;
+      const parsed = CreatePinInputSchema.safeParse(body);
       if (!parsed.success) {
         return reply.badRequest('Invalid pin payload');
       }
+
+      // Anonymous accounts must include a valid PoW captcha solution.
+      if (req.session!.anon) {
+        const cap = CaptchaSolutionSchema.safeParse(body.captcha);
+        if (!cap.success || !verifyChallenge(cap.data)) {
+          return reply.code(428).send({
+            error: 'CaptchaRequired',
+            message: 'solve a fresh challenge from /api/captcha/challenge',
+            requestId: req.id,
+          });
+        }
+      }
+
+      // Server-side spam heuristics — burst + geo-cluster checks.
+      const guard = checkAndRecord(req.session!.sub, parsed.data.lat, parsed.data.lng);
+      if (!guard.ok) {
+        reply.header('Retry-After', String(Math.ceil(guard.retryAfterMs / 1000)));
+        return reply.code(429).send({
+          error: 'SpamCooldown',
+          message: `cool down (${guard.reason})`,
+          retryAfterMs: guard.retryAfterMs,
+          requestId: req.id,
+        });
+      }
+
       try {
         const pin = await service.create(req.session!.sub, parsed.data);
         reply.code(201);
@@ -100,17 +144,6 @@ export async function pinRoutes(app: FastifyInstance): Promise<void> {
 /*  Query parsing                                                              */
 /* -------------------------------------------------------------------------- */
 
-const BboxQueryStringSchema = {
-  type: 'object',
-  properties: {
-    bbox: { type: 'string' },
-    roomId: { type: 'string' },
-    type: { type: 'string', enum: PIN_TYPES as unknown as string[] },
-    limit: { type: 'string' },
-  },
-  additionalProperties: false,
-};
-
 function parseQuery(q: Record<string, string | undefined>): {
   bbox?: ReturnType<typeof BoundingBoxSchema.parse>;
   roomId?: string | null;
@@ -126,9 +159,12 @@ function parseQuery(q: Record<string, string | undefined>): {
       if (candidate.success) bbox = candidate.data;
     }
   }
-  const limit = q.limit ? Math.min(LIMITS.PIN_QUERY_LIMIT_MAX, Math.max(1, Number.parseInt(q.limit, 10) || LIMITS.PIN_QUERY_LIMIT_DEFAULT)) : LIMITS.PIN_QUERY_LIMIT_DEFAULT;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _useSchema = PinQuerySchema; // referenced for type-coupling — keeps this in sync
+  const limit = q.limit
+    ? Math.min(
+        LIMITS.PIN_QUERY_LIMIT_MAX,
+        Math.max(1, Number.parseInt(q.limit, 10) || LIMITS.PIN_QUERY_LIMIT_DEFAULT),
+      )
+    : LIMITS.PIN_QUERY_LIMIT_DEFAULT;
   return {
     bbox,
     roomId: q.roomId ?? undefined,

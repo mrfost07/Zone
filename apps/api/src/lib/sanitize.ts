@@ -8,11 +8,11 @@ import DOMPurify from 'isomorphic-dompurify';
  * For pin notes / chat messages we want plain text only — no anchors, no images, no inline
  * styles. If we ever want rich text we must explicitly opt into specific safe tags here.
  */
-const PLAIN_TEXT: DOMPurify.Config = {
-  ALLOWED_TAGS: [],
-  ALLOWED_ATTR: [],
+const PLAIN_TEXT = {
+  ALLOWED_TAGS: [] as string[],
+  ALLOWED_ATTR: [] as string[],
   KEEP_CONTENT: true,
-};
+} as const;
 
 export function sanitizeText(input: string): string {
   // Trim and collapse repeated whitespace before sanitizing — defends against trivial

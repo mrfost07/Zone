@@ -50,3 +50,35 @@ jobs:
           # Build-time env required by env.ts validation. Real values come from secrets in deploy.
           DATABASE_URL: postgresql://zone:zone@localhost:5432/zone?schema=public
           JWT_SECRET: ci-only-secret-must-be-at-least-32-chars-long
+
+  e2e:
+    name: e2e (playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm --filter @zone/web test:e2e:install
+
+      - name: Run Playwright
+        run: pnpm --filter @zone/web test:e2e
+        env:
+          DATABASE_URL: postgresql://zone:zone@localhost:5432/zone?schema=public
+          JWT_SECRET: ci-only-secret-must-be-at-least-32-chars-long
+          VITE_API_URL: http://localhost:4000
