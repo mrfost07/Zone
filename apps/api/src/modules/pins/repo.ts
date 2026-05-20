@@ -77,7 +77,7 @@ export class PinRepository {
         p."roomId", p."createdAt", p."updatedAt"
       FROM "Pin" p
       JOIN "User" u ON u."id" = p."authorId"
-      WHERE p."id" = ${id} AND p."deletedAt" IS NULL
+      WHERE p."id" = ${id} AND p."deletedAt" IS NULL AND p."hiddenAt" IS NULL
       LIMIT 1
     `;
     const row = rows[0];
@@ -97,6 +97,7 @@ export class PinRepository {
         FROM "Pin" p
         JOIN "User" u ON u."id" = p."authorId"
         WHERE p."deletedAt" IS NULL
+          AND p."hiddenAt" IS NULL
           AND ${args.roomId ?? null}::text IS NOT DISTINCT FROM p."roomId"
           AND p."geom" && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
         ORDER BY p."createdAt" DESC
@@ -114,11 +115,25 @@ export class PinRepository {
       FROM "Pin" p
       JOIN "User" u ON u."id" = p."authorId"
       WHERE p."deletedAt" IS NULL
+        AND p."hiddenAt" IS NULL
         AND ${args.roomId ?? null}::text IS NOT DISTINCT FROM p."roomId"
       ORDER BY p."createdAt" DESC
       LIMIT ${limit}
     `;
     return rows.map((r) => this.toWire(r));
+  }
+
+  async setHidden(id: string, hidden: boolean): Promise<boolean> {
+    const result = hidden
+      ? await this.prisma.$executeRaw`
+          UPDATE "Pin" SET "hiddenAt" = NOW(), "updatedAt" = NOW()
+          WHERE "id" = ${id} AND "deletedAt" IS NULL
+        `
+      : await this.prisma.$executeRaw`
+          UPDATE "Pin" SET "hiddenAt" = NULL, "updatedAt" = NOW()
+          WHERE "id" = ${id} AND "deletedAt" IS NULL
+        `;
+    return result === 1;
   }
 
   async softDelete(id: string, requesterId: string): Promise<boolean> {

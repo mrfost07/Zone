@@ -4,62 +4,55 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [Unreleased]
 
-### Added — full app (PR #3)
+### Added — finishing pass (PR #4)
 
-- **Database & repositories** — Prisma plugin with graceful shutdown; hand-written init migration enabling PostGIS, declaring all tables, and creating the GIST index on `Pin.geom` for sub-10ms viewport queries. `UserRepository` (anon-handle generator with retry-on-collision), `PinRepository` (raw spatial inserts via `ST_SetSRID(ST_MakePoint…)`, bbox queries via `ST_MakeEnvelope` + index-friendly `&&`, soft-delete on every write/read), `RoomRepository`, `ChatRepository`.
-- **Pins API** — `POST /api/pins` (rate-limited 10/min, payload validated by shared Zod), `GET /api/pins?bbox=…&roomId=…&type=…&limit=…`, `PATCH /api/pins/:id` (note edit, owner only), `DELETE /api/pins/:id` (owner only, soft delete). `PinService` strips HTML from notes/titles and rejects non-Giphy GIF URLs (SSRF defense via host allowlist).
-- **Realtime** — Socket.IO server registered after HTTP routes. Connection auth reads the same httpOnly JWT cookie as REST (no token in URLs). `room:join` (single-room subscription), broadcasts on `pin:new`/`pin:update`/`pin:delete` and `chat:new`. Chat sends rate-limited per-user via in-memory token bucket. Optional Redis adapter; graceful fallback to in-memory if Redis is absent. Presence tick every 5s.
-- **Chat module** — Repo (insert + listRecent, soft-delete-aware, joined to user for handle) + service (sanitizes body, length-validated). HTTP `GET /api/chat/history?roomId=&limit=` for replay. Sends are realtime-only.
-- **Rooms module** — `POST /api/rooms` (auth, slug regex-validated + lowercased + conflict-checked), `GET /api/rooms/:slug` (public read; slug is the share token).
-- **Media proxy** — `GET /api/media/giphy?q=` proxies Giphy server-side (key never leaves the server, response Zod-validated, response URLs allowlist-checked against Giphy CDN hosts, 5s `AbortController` timeout, 30/min rate limit). `GET /api/media/oembed?url=` parses YouTube/Spotify URLs **locally** — no upstream call, no SSRF surface — returning `{ provider, embedId }`.
-- **Hardening** — Strict CSP on the API (`default-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'`); HSTS in production; COOP `same-origin`, CORP `same-site`, Referrer-Policy `no-referrer`. Rate limit `keyGenerator` keys by user id when authenticated, IP otherwise. Centralized error mapper: ZodError → stable 400 shape with issues, 4xx pass-through, 5xx redacted to a generic message; every response includes a `requestId`. `AuditLog` helper for security-relevant events.
-- **Web stores** — `useSession` (anonymous-first, auto-creates anon session on 401), `usePins` (Map-keyed reconciliation, `loadViewport` debounced from the canvas, realtime subscribe, optimistic create/remove), `useChat` (history load + realtime subscribe + presence + connection state), `useMapStore` (bbox + draft pin position).
-- **Typed API client** — `lib/api.ts` exports `auth/pins/chat/rooms/media`, every response Zod-parsed at the boundary; `ApiError` carries status + body. Backward-compatible `listPins` re-export keeps PR #2's preview map working.
-- **Socket client singleton** — `lib/socket.ts`, cookie-based auth (`withCredentials`), reconnection enabled, websocket-first transport.
-- **UI primitives** — `Modal` (portal, focus trap, Esc to close, frosted-glass on dark, paper-light on light, animation respects `prefers-reduced-motion`); `TextField`/`TextArea` (HUD mono labels, accent focus ring, error state); `Toast` + `ToastViewport` (Zustand-backed, auto-dismiss, tone-bordered surface — no emoji icons).
-- **Full `/map` page** — Leaflet instance owned by `MapCanvas`, marker reconciliation against pins store via id-keyed `Map`, click-to-drop interaction, debounced viewport refresh. `PinForm` modal with four tabs (Note/Song/Gif/Emoji): Giphy search via the proxy, YouTube/Spotify URL resolved via `/api/media/oembed`, plain note + emoji types. Embeds rendered in `<iframe sandbox>` with `referrerpolicy=no-referrer`; GIFs as autoplay muted `<video>`; popup HTML built from sanitized + escaped fields.
-- **Chat panel** (`ChatPanel`) — Header with mono eyebrow, title, live LED + presence count; auto-scroll-to-bottom that respects user scroll position; mono timestamps and author chips; HUD-style send form with handle prefix; accent send gated on connected state.
-- **Rooms route** — `/r/$slug` (`RoomPage`) resolves the slug, sets pin/chat stores to the room id, mounts `MapPage` for the experience, exposes a copy-share-link button. 404 state with a friendly explanation. `CreateRoomDialog` validates slug locally, handles 409 conflict, navigates on success.
-- **Deploy configs** — `apps/api/fly.toml` (rolling strategy, `force_https`, `/health` TCP + HTTP checks, secret-only env), `apps/web/vercel.json` (SPA rewrite, HSTS + nosniff + Referrer-Policy + Permissions-Policy headers, immutable `/assets/*` cache), `.github/workflows/deploy.yml` (tag-triggered, deploys api via `flyctl-actions` and web via Vercel CLI in parallel).
-- **Tests** — `packages/shared/src/chat.test.ts`, `apps/api/src/lib/sanitize.test.ts`, `apps/api/src/modules/pins/service.test.ts`, `apps/api/test/oembed-parser.test.ts`. All run without a DB or HTTP server.
-
-### Security notes
-
-- Sessions use httpOnly + SameSite=Strict cookies; cookies are also the only auth signal Socket.IO accepts.
-- All wire shapes are validated by shared Zod schemas (`.strict()` rejects unknown keys).
-- All user-supplied text is sanitized server-side before persistence and again client-side before render.
-- Giphy and oEmbed proxies enforce host allowlists; the oEmbed parser never makes outbound calls.
-- 5xx responses never leak stack traces; clients see a generic message + `requestId` for support.
-
-### Known limitations / not in this PR
-
-- Captcha and shadowban heuristics (planned moderation hardening).
-- E2E Playwright suite — only unit tests in this PR.
-- Sentry / OpenTelemetry — wiring scaffolded conceptually but not enabled.
-- Account upgrade flow (anon → email/password) — schema and shared types support it; UI lands later.
-
-## [0.1.0-foundation]
-
-### Added
-
-- **Live preview map on the homepage.** A read-only Leaflet instance, lazy-loaded via `IntersectionObserver` so the homepage's initial JS budget is unaffected. Uses CartoDB Voyager tiles (no API key) with a slight desaturation so pixel-art pins read clearly on top.
-- **Typed API client** (`apps/web/src/lib/api.ts`). All responses validated by shared Zod schemas at the boundary; gracefully returns an empty list when the pins endpoint is not yet deployed.
-- **Client-side sanitizer** (`apps/web/src/lib/sanitize.ts`) wrapping DOMPurify, used at every render of user-supplied text (defense in depth on top of server-side sanitization).
-- **Pixel-art pin icons** (NOTE / SONG / GIF / EMOJI) as inline SVG DivIcons with crisp-edges rendering and an elliptical ground shadow per pin.
-- **Paper popups** for pins, styled as the design system's paper material.
+- **PoW captcha** for anonymous pin creation. `GET /api/captcha/challenge` issues a single-use challenge; the client iterates SHA-256 nonces until the digest starts with N hex zeros (difficulty 4 by default ≈ <100ms on a phone). Server verifies in O(1) and the challenge is consumed atomically. Friction without third-party trackers, no telemetry.
+- **Spam guard** — per-user sliding-window heuristics: 12 pins / 60s triggers a 5-minute cooldown; 5 pins inside a 100m radius / 1h triggers the same cooldown. `POST /api/pins` returns 429 with `Retry-After` and the cooldown reason. Authenticated (non-anon) users are still rate-limited by the global `@fastify/rate-limit` ceiling but skip captcha.
+- **Moderation queue** — new `Report` flow plus moderator-only endpoints. Schema gains `User.role` (`user`/`moderator`/`admin`) and `Pin.hiddenAt`. Public reads (`GET /api/pins`, `findById`) filter `hiddenAt IS NULL` so hidden pins disappear instantly without losing data. Endpoints: `POST /api/pins/:id/report`, `GET /api/moderation/queue` (aggregates open reports), `POST /api/moderation/pins/:id/{hide,restore}`.
+- **Account upgrade** — `POST /api/auth/upgrade` and `POST /api/auth/login` now persist via `UserRepository`. Argon2id hashing with sensible defaults; constant-time-ish login that always runs a verify (even on missing email) to avoid email-enumeration timing leaks. Web: `UpgradeAccountDialog` lifted into the topbar — anonymous sessions show "Claim account", upgraded sessions show the handle.
+- **Auth `me`** now reads the real user from the DB instead of stubbing the handle.
+- **Sentry + OpenTelemetry** wired with **dynamic imports**, gated on `SENTRY_DSN` / `OTEL_EXPORTER_OTLP_ENDPOINT`. No-op (and zero added bundle weight) when the env vars are absent. Sentry integration scrubs IPs and cookies before send.
+- **Playwright E2E suite** with two specs (homepage smoke and map-page rendering with mocked API). New CI job runs after the verify job.
+- **Tests**: `pow.test.ts` (issues + verifies + single-use + malformed-input), `spam-guard.test.ts` (burst, geo, per-user isolation).
 
 ### Changed
 
-- Removed `react-leaflet` dependency; the app uses Leaflet directly through a single typed inner component for a smaller bundle and tighter control over lifecycle.
+- `apps/api/src/lib/sanitize.ts` — replaced the namespace-style `DOMPurify.Config` annotation with a literal that doesn't depend on the type re-export.
+- `apps/api/src/plugins/realtime.ts` — `io.use` callback no longer returns the `next()` value (Socket.IO middleware expects `void`).
+- `apps/api/src/modules/pins/routes.ts` — moved `BboxQueryStringSchema` above its first use; dropped the unused `_useSchema` placeholder.
+- Removed an unused `Socket` type import from `realtime.ts`.
+
+## [0.2.0-complete-app]
+
+### Added
+
+- Prisma plugin + init migration with PostGIS GIST on `Pin.geom`.
+- Pin/Chat/Room repositories and services.
+- Pins API (`POST/GET/PATCH/DELETE`), Socket.IO realtime, chat history, rooms, Giphy/oEmbed proxies.
+- Web: full `/map` with click-to-drop, marker reconciliation, PinForm modal, ChatPanel, `/r/:slug` rooms with share-link copy, Modal/TextField/TextArea/Toast primitives.
+- Hardening: strict CSP, HSTS in prod, COOP+CORP, Referrer-Policy, per-route rate limits, rate-limit keyed by user when authenticated.
+- Centralized error mapper (Zod → 400, 4xx pass-through, 5xx redacted, every response carries `requestId`), AuditLog helper.
+- Deploy configs (`apps/api/fly.toml`, `apps/web/vercel.json`, `.github/workflows/deploy.yml`).
+- Tests: shared/chat schema, api/sanitize, api/oembed parser, api/pin service.
+
+## [0.1.1-live-preview]
+
+### Added
+
+- Live preview map on the homepage. Read-only Leaflet, lazy-loaded via `IntersectionObserver`. CartoDB Voyager tiles, no API key.
+- Typed API client (`apps/web/src/lib/api.ts`); responses Zod-validated at the boundary.
+- Client-side sanitizer (`apps/web/src/lib/sanitize.ts`); pixel-art pin icons; paper popups.
+
+### Changed
+
+- Removed `react-leaflet` dependency in favor of direct Leaflet usage.
 
 ## [0.1.0-foundation]
 
 ### Added
 
-- **Monorepo foundation.** pnpm workspaces, Turbo task pipeline, ESLint flat config, Prettier, Husky pre-commit, root TypeScript base config.
-- **`packages/shared`** — Zod schemas as the single source of truth for the wire format: pins (discriminated payloads for NOTE/SONG/GIF/EMOJI), chat, auth, constants.
-- **`apps/api`** — Fastify 5 + TypeScript skeleton. Env validated by Zod on boot. Security plugins (helmet, strict CORS, signed cookies, rate-limit). JWT cookie auth with anonymous-first identity (`POST /api/auth/anonymous`). Prisma schema with PostGIS extension. Multi-stage Dockerfile, non-root runtime, healthcheck.
-- **`apps/web`** — Vite + React 18 + TypeScript skeleton. TanStack Router and TanStack Query wired. Design token system (Tactile Pixel: ink/paper/metal/glass palette, layered elevations, 4px grid, three radii, motion tokens, light/dark/auto themes). Self-hosted Inter, JetBrains Mono, Space Grotesk. UI primitives (`Button`, `Card`). Sticky `TopBar`, mono `StatusBar`, pixel-art `Logo`. Homepage with rotating canvas `PixelGlobe`.
-- **Infra** — `infra/compose.yaml` with PostGIS 16 and Redis 7 (api opt-in via Docker profile). PostGIS extension auto-enabled on first boot.
-- **CI** — GitHub Actions running format check → typecheck → lint → test → build on every push and PR.
-- **Documentation** — `README.md` with stack, layout, quick start, scripts table, and security baseline.
+- pnpm monorepo, Turbo, ESLint flat config, Prettier, Husky pre-commit.
+- `packages/shared` Zod schemas (pins, chat, auth, constants).
+- `apps/api` Fastify 5 + TS skeleton, env validation, helmet/CORS/rate-limit, JWT cookie auth, anonymous-first identity, Prisma schema with PostGIS, multi-stage Dockerfile.
+- `apps/web` Vite + React 18 + TS skeleton, design token system (Tactile Pixel), self-hosted fonts, Button/Card primitives, TopBar/StatusBar, pixel-art Logo, homepage with rotating canvas PixelGlobe.
+- Local dev infra (Docker Compose with PostGIS + Redis), CI workflow, README.

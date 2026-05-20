@@ -22,6 +22,10 @@ const EnvSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
   GIPHY_API_KEY: z.string().optional(),
+
+  // Optional observability — features are no-ops if unset.
+  SENTRY_DSN: z.string().url().optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

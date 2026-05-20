@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ChatMessage, Pin, SendChatInput } from '@zone/shared';
 import { SOCKET_EVENTS, RATE_LIMITS, SendChatInputSchema } from '@zone/shared';
-import { Server as IOServer, type Socket } from 'socket.io';
+import { Server as IOServer } from 'socket.io';
 import { setBroadcaster } from './broadcaster.js';
 import { env } from '../lib/env.js';
 import type { Broadcaster } from '../lib/broadcaster.js';
@@ -58,7 +58,10 @@ export async function registerRealtime(app: FastifyInstance): Promise<void> {
     try {
       const cookieHeader = socket.handshake.headers.cookie ?? '';
       const token = readCookie(cookieHeader, env.SESSION_COOKIE_NAME);
-      if (!token) return next(new Error('unauthorized'));
+      if (!token) {
+        next(new Error('unauthorized'));
+        return;
+      }
       const payload = app.jwt.verify<{ sub: string; anon: boolean }>(token);
       const data = socket.data as SocketData;
       data.userId = payload.sub;

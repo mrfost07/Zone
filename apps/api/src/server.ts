@@ -8,12 +8,15 @@ import { registerPrisma } from './plugins/prisma.js';
 import { registerBroadcaster } from './plugins/broadcaster.js';
 import { registerRealtime } from './plugins/realtime.js';
 import { registerErrorMapper } from './plugins/error-mapper.js';
+import { registerObservability } from './lib/observability.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { pinRoutes } from './modules/pins/routes.js';
 import { chatRoutes } from './modules/chat/routes.js';
 import { roomRoutes } from './modules/rooms/routes.js';
 import { mediaRoutes } from './modules/media/routes.js';
+import { captchaRoutes } from './modules/captcha/routes.js';
+import { moderationRoutes } from './modules/moderation/routes.js';
 
 interface BuildOptions {
   /** Skip Socket.IO for tests that exercise HTTP only. */
@@ -29,12 +32,11 @@ export async function buildApp(opts: BuildOptions = {}) {
     logger: loggerConfig,
     trustProxy: env.NODE_ENV === 'production',
     bodyLimit: 1024 * 1024,
-    // Stable, prefix-tagged request ids — readable in logs and safe to include in error
-    // responses so users can reference them when filing bug reports.
     genReqId: () => `req_${randomUUID()}`,
     requestIdHeader: 'x-request-id',
   });
 
+  await registerObservability(app);
   await registerErrorMapper(app);
   await registerSecurity(app);
   await registerAuth(app);
@@ -43,14 +45,14 @@ export async function buildApp(opts: BuildOptions = {}) {
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(captchaRoutes);
   await app.register(pinRoutes);
   await app.register(chatRoutes);
   await app.register(roomRoutes);
   await app.register(mediaRoutes);
+  await app.register(moderationRoutes);
 
   if (!opts.skipRealtime) {
-    // Realtime depends on Prisma + broadcaster decoration above and on `app.server`,
-    // so it is registered last after all routes are bound.
     await app.register(registerRealtime);
   }
 

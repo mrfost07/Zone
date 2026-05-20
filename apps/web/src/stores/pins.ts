@@ -3,6 +3,8 @@ import type { Pin, BoundingBox, CreatePinInput } from '@zone/shared';
 import { SOCKET_EVENTS } from '@zone/shared';
 import { pins as pinsApi } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
+import { useSession } from '@/stores/session';
+import { solveFreshChallenge } from '@/lib/captcha';
 
 interface PinsState {
   /** Pins in the current viewport, keyed by id for cheap dedupe on socket events. */
@@ -53,7 +55,17 @@ export const usePins = create<PinsState>((set, get) => ({
   },
 
   async create(input) {
-    const created = await pinsApi.create(input);
+    // Anonymous users solve a small proof-of-work captcha so spam carries real cost.
+    let captcha: { challenge: string; nonce: string } | undefined;
+    const isAnon = useSession.getState().session?.user.isAnonymous;
+    if (isAnon) {
+      try {
+        captcha = await solveFreshChallenge();
+      } catch {
+        throw new Error('Could not solve captcha');
+      }
+    }
+    const created = await pinsApi.create(input, captcha);
     const next = new Map(get().byId);
     next.set(created.id, created);
     set({ byId: next });

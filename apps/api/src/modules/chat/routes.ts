@@ -27,7 +27,7 @@ export async function chatRoutes(app: FastifyInstance): Promise<void> {
         .safeParse(req.query);
       const messages = await service.history(
         q.success ? (q.data.roomId ?? null) : null,
-        q.success ? q.data.limit ?? 50 : 50,
+        (q.success && q.data.limit) || 50,
       );
       return { messages };
     },

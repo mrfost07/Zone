@@ -85,6 +85,16 @@ export const auth = {
   me: () => request('/api/auth/me', SessionSchema),
   logout: () =>
     request('/api/auth/logout', z.object({ ok: z.boolean() }), { method: 'POST' }),
+  upgrade: (email: string, password: string) =>
+    request('/api/auth/upgrade', SessionSchema, {
+      method: 'POST',
+      body: { email, password },
+    }),
+  login: (email: string, password: string) =>
+    request('/api/auth/login', SessionSchema, {
+      method: 'POST',
+      body: { email, password },
+    }),
 };
 
 /* -------------------------------------------------------------------------- */
@@ -129,10 +139,13 @@ export const pins = {
     }
   },
 
-  create(input: CreatePinInput): Promise<Pin> {
+  create(input: CreatePinInput, captcha?: { challenge: string; nonce: string }): Promise<Pin> {
     // Validate before sending — fail fast in the client too.
     CreatePinInputSchema.parse(input);
-    return request('/api/pins', PinSchema, { method: 'POST', body: input });
+    return request('/api/pins', PinSchema, {
+      method: 'POST',
+      body: captcha ? { ...input, captcha } : input,
+    });
   },
 
   remove(id: string): Promise<{ ok: boolean }> {
