@@ -36,6 +36,7 @@ export const SOCKET_EVENTS = {
   PIN_NEW: 'pin:new',
   PIN_UPDATE: 'pin:update',
   PIN_DELETE: 'pin:delete',
+  PIN_REACTION: 'pin:reaction',
   CHAT_SEND: 'chat:send',
   CHAT_NEW: 'chat:new',
   PRESENCE_TICK: 'presence:tick',

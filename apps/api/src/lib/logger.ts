@@ -1,3 +1,4 @@
+import type { LoggerOptions } from 'pino';
 import { env } from './env.js';
 
 /**
@@ -7,7 +8,7 @@ import { env } from './env.js';
  *
  * PII redaction: hash any IP/email/user-agent fields routed through `req` logs upstream.
  */
-export const loggerConfig =
+export const loggerConfig: LoggerOptions =
   env.NODE_ENV === 'development'
     ? {
         level: env.API_LOG_LEVEL,

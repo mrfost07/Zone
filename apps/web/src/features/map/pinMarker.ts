@@ -7,10 +7,15 @@ export interface PinMarker {
   addTo: (layer: L.LayerGroup) => void;
   removeFrom: (layer: L.LayerGroup) => void;
   update: (pin: Pin) => void;
+  updateReactions: (next: Record<string, number>) => void;
 }
 
 interface Options {
   onDelete?: (id: string) => void;
+  onReact?: (id: string, kind: string) => void;
+  onReport?: (id: string) => void;
+  /** Live reaction counts keyed by `kind` — kept off the pin shape to allow cheap updates. */
+  reactions?: Record<string, number>;
 }
 
 /**
@@ -22,19 +27,36 @@ interface Options {
  */
 export function renderPinMarker(initial: Pin, opts: Options = {}): PinMarker {
   let pin = initial;
+  let reactions = opts.reactions ?? {};
   const icon = makeIcon(pin);
   const marker = L.marker([pin.lat, pin.lng], { icon, riseOnHover: true });
-  marker.bindPopup(buildPopupHtml(pin), {
+  marker.bindPopup(buildPopupHtml(pin, reactions), {
     closeButton: false,
     maxWidth: 280,
     className: 'zone-pin-popup',
   });
 
   marker.on('popupopen', () => {
-    if (!opts.onDelete) return;
     const popupEl = marker.getPopup()?.getElement();
-    const btn = popupEl?.querySelector<HTMLButtonElement>('[data-action="delete"]');
-    if (btn) btn.addEventListener('click', () => opts.onDelete?.(pin.id), { once: true });
+    if (!popupEl) return;
+
+    if (opts.onDelete) {
+      const del = popupEl.querySelector<HTMLButtonElement>('[data-action="delete"]');
+      if (del) del.addEventListener('click', () => opts.onDelete?.(pin.id), { once: true });
+    }
+    if (opts.onReport) {
+      const rep = popupEl.querySelector<HTMLButtonElement>('[data-action="report"]');
+      if (rep) rep.addEventListener('click', () => opts.onReport?.(pin.id), { once: true });
+    }
+    if (opts.onReact) {
+      popupEl.querySelectorAll<HTMLButtonElement>('[data-react]').forEach((btn) => {
+        btn.addEventListener(
+          'click',
+          () => opts.onReact?.(pin.id, btn.dataset.react ?? ''),
+          { once: true },
+        );
+      });
+    }
   });
 
   return {
@@ -44,7 +66,14 @@ export function renderPinMarker(initial: Pin, opts: Options = {}): PinMarker {
       pin = next;
       marker.setLatLng([next.lat, next.lng]);
       marker.setIcon(makeIcon(next));
-      marker.setPopupContent(buildPopupHtml(next));
+      marker.setPopupContent(buildPopupHtml(next, reactions));
+    },
+    updateReactions: (next) => {
+      reactions = next;
+      // Only refresh the popup if it's currently open — otherwise we just update state.
+      if (marker.isPopupOpen()) {
+        marker.setPopupContent(buildPopupHtml(pin, reactions));
+      }
     },
   };
 }
@@ -59,7 +88,7 @@ function makeIcon(pin: Pin): L.DivIcon {
   });
 }
 
-function buildPopupHtml(pin: Pin): string {
+function buildPopupHtml(pin: Pin, reactions: Record<string, number>): string {
   const handle = escapeHtml(pin.authorHandle);
   const label = PIN_LABEL[pin.type];
   let body = '';
@@ -92,10 +121,28 @@ function buildPopupHtml(pin: Pin): string {
       body = `<p class="zone-pin-popup__body zone-pin-popup__emoji">${escapeHtml(sanitizeText(pin.payload.char))}</p>`;
       break;
   }
+
+  // Reaction strip — five fixed kinds rendered as small mono chips.
+  const REACTIONS: { kind: string; label: string }[] = [
+    { kind: 'heart', label: '+1' },
+    { kind: 'fire', label: 'fire' },
+    { kind: 'eyes', label: 'eyes' },
+    { kind: 'star', label: 'star' },
+    { kind: 'laugh', label: 'lol' },
+  ];
+  const reactStrip = REACTIONS.map((r) => {
+    const n = reactions[r.kind] ?? 0;
+    return `<button type="button" class="zone-pin-popup__react" data-react="${r.kind}">${r.label}${
+      n > 0 ? `<span class="zone-pin-popup__count">${n}</span>` : ''
+    }</button>`;
+  }).join('');
+
   const deleteBtn = `<button type="button" class="zone-pin-popup__action" data-action="delete">delete</button>`;
+  const reportBtn = `<button type="button" class="zone-pin-popup__action zone-pin-popup__action--muted" data-action="report">report</button>`;
   return `<div class="zone-pin-popup__inner">
     <p class="zone-pin-popup__meta">${label} &middot; ${handle}</p>
     ${body}
-    <div class="zone-pin-popup__actions">${deleteBtn}</div>
+    <div class="zone-pin-popup__reactions">${reactStrip}</div>
+    <div class="zone-pin-popup__actions">${reportBtn}${deleteBtn}</div>
   </div>`;
 }

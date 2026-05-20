@@ -66,16 +66,20 @@ export async function pinRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     async (req, reply) => {
-      // Body shape: CreatePinInput plus an optional `captcha` field for anon users.
-      const body = req.body as { captcha?: unknown } & Record<string, unknown>;
-      const parsed = CreatePinInputSchema.safeParse(body);
+      // Split the captcha solution out of the body before validating the rest with the
+      // strict shared schema (which rejects unknown keys). The captcha field is a server
+      // concern — the wire contract for `CreatePinInput` deliberately doesn't model it.
+      const raw = (req.body ?? {}) as Record<string, unknown>;
+      const { captcha: rawCaptcha, ...rest } = raw;
+
+      const parsed = CreatePinInputSchema.safeParse(rest);
       if (!parsed.success) {
         return reply.badRequest('Invalid pin payload');
       }
 
       // Anonymous accounts must include a valid PoW captcha solution.
       if (req.session!.anon) {
-        const cap = CaptchaSolutionSchema.safeParse(body.captcha);
+        const cap = CaptchaSolutionSchema.safeParse(rawCaptcha);
         if (!cap.success || !verifyChallenge(cap.data)) {
           return reply.code(428).send({
             error: 'CaptchaRequired',
@@ -136,6 +140,28 @@ export async function pinRoutes(app: FastifyInstance): Promise<void> {
       const ok = await service.deleteOwn(req.params.id, req.session!.sub);
       if (!ok) return reply.notFound('Pin not found or not owned by you');
       return { ok: true };
+    },
+  );
+
+  // ---- POST /api/pins/:id/react -----------------------------------------
+  // Toggle a reaction. Server returns the new total count for that kind.
+  // Allowlisted kinds keep this from becoming a free-text bag.
+  const REACTION_KINDS = new Set(['heart', 'fire', 'eyes', 'star', 'laugh']);
+  const ReactionInput = z.object({ kind: z.string().min(1).max(16) }).strict();
+
+  app.post<{ Params: { id: string } }>(
+    '/api/pins/:id/react',
+    {
+      preHandler: app.requireSession,
+      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+    },
+    async (req, reply) => {
+      const parsed = ReactionInput.safeParse(req.body);
+      if (!parsed.success) return reply.badRequest('invalid reaction body');
+      if (!REACTION_KINDS.has(parsed.data.kind)) return reply.badRequest('unknown reaction kind');
+      const count = await repo.toggleReaction(req.params.id, req.session!.sub, parsed.data.kind);
+      app.broadcaster.broadcastPinReaction(req.params.id, parsed.data.kind, count);
+      return { id: req.params.id, kind: parsed.data.kind, count };
     },
   );
 }

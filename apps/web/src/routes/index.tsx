@@ -9,6 +9,7 @@ import { HomePage } from '@/features/home/HomePage';
 import { MapPage } from '@/features/map/MapPage';
 import { AboutPage } from '@/features/about/AboutPage';
 import { RoomPage } from '@/features/rooms/RoomPage';
+import { ModerationPage } from '@/features/moderation/ModerationPage';
 import { TopBar } from '@/components/layout/TopBar';
 import { StatusBar } from '@/components/layout/StatusBar';
 import { ToastViewport } from '@/components/ui/Toast';
@@ -61,8 +62,19 @@ const roomRoute = createRoute({
   path: '/r/$slug',
   component: RoomPage,
 });
+const moderationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/moderation',
+  component: ModerationPage,
+});
 
-export const routeTree = rootRoute.addChildren([homeRoute, mapRoute, aboutRoute, roomRoute]);
+export const routeTree = rootRoute.addChildren([
+  homeRoute,
+  mapRoute,
+  aboutRoute,
+  roomRoute,
+  moderationRoute,
+]);
 
 // Re-export for tooling that needs a router instance directly.
 export const router = createRouter({ routeTree });

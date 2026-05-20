@@ -9,6 +9,7 @@ export interface Broadcaster {
   broadcastPinNew(pin: Pin): void;
   broadcastPinUpdate(pin: Pin): void;
   broadcastPinDelete(pinId: string): void;
+  broadcastPinReaction(pinId: string, kind: string, count: number): void;
   broadcastChatMessage(msg: ChatMessage): void;
 }
 
@@ -17,5 +18,6 @@ export const NOOP_BROADCASTER: Broadcaster = {
   broadcastPinNew: () => {},
   broadcastPinUpdate: () => {},
   broadcastPinDelete: () => {},
+  broadcastPinReaction: () => {},
   broadcastChatMessage: () => {},
 };

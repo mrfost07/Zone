@@ -89,6 +89,7 @@
 .zone-pin-popup__actions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-2);
   margin-top: 6px;
 }
 .zone-pin-popup__action {
@@ -107,4 +108,40 @@
 .zone-pin-popup__action:hover {
   color: var(--danger);
   background: rgba(168, 51, 26, 0.08);
+}
+.zone-pin-popup__action--muted:hover {
+  color: var(--ink-700);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.zone-pin-popup__reactions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.zone-pin-popup__react {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  padding: 2px 8px;
+  height: 22px;
+  border-radius: 11px;
+  background: rgba(60, 40, 20, 0.06);
+  color: var(--ink-700);
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.04em;
+  transition: background-color var(--dur-1) var(--ease-mech), color var(--dur-1) var(--ease-mech);
+}
+.zone-pin-popup__react:hover {
+  background: rgba(233, 78, 43, 0.12);
+  color: var(--accent-deep);
+}
+.zone-pin-popup__count {
+  font-weight: 600;
+  color: var(--accent-deep);
 }
