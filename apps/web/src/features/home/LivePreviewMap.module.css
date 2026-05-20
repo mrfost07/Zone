@@ -1,0 +1,88 @@
+/*
+ * Live-preview map frame.
+ *
+ * Materials:
+ *  - The frame itself is a `flat` surface — the map sits "inset" into the page.
+ *  - Pixel HUD corner brackets at each corner reinforce the pixel voice without competing
+ *    with the map content.
+ *  - A small monospace caption sits above the frame, top-right, reading "read-only preview".
+ */
+
+.frame {
+  position: relative;
+  height: 360px;
+  border-radius: var(--radius-3);
+  background: var(--surface-sunken);
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px var(--hairline) inset,
+    0 1px 0 0 rgba(255, 255, 255, 0.5) inset;
+}
+
+.mapHost {
+  position: absolute;
+  inset: 0;
+}
+
+.bracket {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 2;
+  /* SVG-free pixel brackets: 2px-thick L drawn with two box-shadows. */
+  background:
+    linear-gradient(var(--accent), var(--accent)) top left / 12px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) top left / 2px 12px no-repeat;
+}
+.tl { top: 8px; left: 8px; }
+.tr { top: 8px; right: 8px; transform: scaleX(-1); }
+.bl { bottom: 8px; left: 8px; transform: scaleY(-1); }
+.br { bottom: 8px; right: 8px; transform: scale(-1, -1); }
+
+.caption {
+  position: absolute;
+  top: 8px;
+  right: 28px;
+  z-index: 2;
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  background: var(--surface-page);
+  padding: 2px 6px;
+  border-radius: var(--radius-1);
+  box-shadow: 0 0 0 1px var(--hairline) inset;
+}
+
+.skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+/* Leaflet container baseline overrides — keep tiles slightly desaturated so pins pop. */
+.mapHost :global(.leaflet-container) {
+  width: 100%;
+  height: 100%;
+  background: var(--surface-sunken);
+  font-family: var(--font-sans);
+  filter: saturate(0.85) contrast(1.02);
+}
+.mapHost :global(.leaflet-control-attribution) {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: rgba(247, 245, 239, 0.84);
+  color: var(--ink-700);
+}
+[data-theme='dark'] .mapHost :global(.leaflet-control-attribution),
+:root[data-theme='auto'] .mapHost :global(.leaflet-control-attribution) {
+  background: rgba(14, 16, 20, 0.72);
+  color: var(--paper-50);
+}

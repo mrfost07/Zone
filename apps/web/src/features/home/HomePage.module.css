@@ -111,15 +111,8 @@
   width: 100%;
   margin: 0 auto;
 }
-.previewFrame {
-  position: relative;
-  height: 360px;
-  border-radius: var(--radius-3);
-  background: var(--surface-sunken);
-  display: grid;
-  place-items: center;
-  margin-bottom: var(--space-6);
-  box-shadow: 0 0 0 1px var(--hairline) inset;
+.previewCta {
+  margin-top: var(--space-6);
 }
 
 /* Principles ------------------------------------------------------------- */
