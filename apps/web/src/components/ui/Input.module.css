@@ -1,0 +1,57 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.control {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--space-3);
+  font-family: inherit;
+  font-size: var(--text-14);
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-1);
+  box-shadow: 0 0 0 1px var(--hairline) inset;
+  transition: box-shadow var(--dur-1) var(--ease-mech);
+}
+.control:hover {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16) inset;
+}
+.control:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent) inset;
+}
+.control[aria-invalid='true'] {
+  box-shadow: 0 0 0 2px var(--danger) inset;
+}
+
+.textarea {
+  height: auto;
+  min-height: 96px;
+  padding: var(--space-3);
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.help {
+  font-size: var(--text-12);
+  color: var(--text-tertiary);
+}
+
+.error {
+  font-size: var(--text-12);
+  color: var(--danger);
+  font-family: var(--font-mono);
+}

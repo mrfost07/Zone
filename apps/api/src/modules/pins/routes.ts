@@ -1,0 +1,138 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import {
+  BoundingBoxSchema,
+  CreatePinInputSchema,
+  PIN_TYPES,
+  PinQuerySchema,
+  RATE_LIMITS,
+  LIMITS,
+} from '@zone/shared';
+import { PinRepository } from './repo.js';
+import { PinService, PinValidationError } from './service.js';
+
+/**
+ * Pin routes.
+ *
+ * Wire-format contracts come from `@zone/shared`. Per-route rate limits are tighter than the
+ * global ceiling: pin creation is intentionally slow to discourage spam.
+ */
+export async function pinRoutes(app: FastifyInstance): Promise<void> {
+  const repo = new PinRepository(app.prisma);
+  const service = new PinService(repo, app.broadcaster);
+
+  // ---- GET /api/pins -----------------------------------------------------
+  app.get(
+    '/api/pins',
+    {
+      schema: { querystring: BboxQueryStringSchema },
+    },
+    async (req) => {
+      const q = parseQuery(req.query as Record<string, string | undefined>);
+      const pins = await repo.list({
+        bbox: q.bbox,
+        roomId: q.roomId ?? null,
+        type: q.type,
+        limit: q.limit,
+      });
+      return { pins, nextCursor: null };
+    },
+  );
+
+  // ---- POST /api/pins ----------------------------------------------------
+  app.post(
+    '/api/pins',
+    {
+      preHandler: app.requireSession,
+      config: {
+        rateLimit: { max: RATE_LIMITS.PIN_CREATE_PER_MIN, timeWindow: '1 minute' },
+      },
+    },
+    async (req, reply) => {
+      const parsed = CreatePinInputSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.badRequest('Invalid pin payload');
+      }
+      try {
+        const pin = await service.create(req.session!.sub, parsed.data);
+        reply.code(201);
+        return pin;
+      } catch (err) {
+        if (err instanceof PinValidationError) return reply.badRequest(err.message);
+        throw err;
+      }
+    },
+  );
+
+  // ---- PATCH /api/pins/:id  (note text only) -----------------------------
+  app.patch<{ Params: { id: string }; Body: { text: string } }>(
+    '/api/pins/:id',
+    {
+      preHandler: app.requireSession,
+      schema: {
+        params: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      },
+    },
+    async (req, reply) => {
+      const body = z.object({ text: z.string().min(1).max(LIMITS.NOTE_TEXT_MAX) }).safeParse(req.body);
+      if (!body.success) return reply.badRequest('text required');
+      const updated = await service.updateNote(req.params.id, req.session!.sub, body.data.text);
+      if (!updated) return reply.notFound('Pin not found or not owned by you');
+      return updated;
+    },
+  );
+
+  // ---- DELETE /api/pins/:id ----------------------------------------------
+  app.delete<{ Params: { id: string } }>(
+    '/api/pins/:id',
+    {
+      preHandler: app.requireSession,
+    },
+    async (req, reply) => {
+      const ok = await service.deleteOwn(req.params.id, req.session!.sub);
+      if (!ok) return reply.notFound('Pin not found or not owned by you');
+      return { ok: true };
+    },
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Query parsing                                                              */
+/* -------------------------------------------------------------------------- */
+
+const BboxQueryStringSchema = {
+  type: 'object',
+  properties: {
+    bbox: { type: 'string' },
+    roomId: { type: 'string' },
+    type: { type: 'string', enum: PIN_TYPES as unknown as string[] },
+    limit: { type: 'string' },
+  },
+  additionalProperties: false,
+};
+
+function parseQuery(q: Record<string, string | undefined>): {
+  bbox?: ReturnType<typeof BoundingBoxSchema.parse>;
+  roomId?: string | null;
+  type?: (typeof PIN_TYPES)[number];
+  limit: number;
+} {
+  let bbox: ReturnType<typeof BoundingBoxSchema.parse> | undefined;
+  if (q.bbox) {
+    const parts = q.bbox.split(',').map((s) => Number.parseFloat(s));
+    if (parts.length === 4 && parts.every((n) => Number.isFinite(n))) {
+      const [south, west, north, east] = parts as [number, number, number, number];
+      const candidate = BoundingBoxSchema.safeParse({ south, west, north, east });
+      if (candidate.success) bbox = candidate.data;
+    }
+  }
+  const limit = q.limit ? Math.min(LIMITS.PIN_QUERY_LIMIT_MAX, Math.max(1, Number.parseInt(q.limit, 10) || LIMITS.PIN_QUERY_LIMIT_DEFAULT)) : LIMITS.PIN_QUERY_LIMIT_DEFAULT;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _useSchema = PinQuerySchema; // referenced for type-coupling — keeps this in sync
+  return {
+    bbox,
+    roomId: q.roomId ?? undefined,
+    type: q.type as (typeof PIN_TYPES)[number] | undefined,
+    limit,
+  };
+}

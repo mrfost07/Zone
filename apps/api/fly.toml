@@ -1,0 +1,54 @@
+# Fly.io configuration for the Zone API.
+# Provision via:
+#   flyctl launch --no-deploy --copy-config --name zone-api
+#   flyctl postgres create --name zone-db --region iad
+#   flyctl redis create
+#   flyctl secrets set JWT_SECRET=... DATABASE_URL=... REDIS_URL=... CORS_ORIGIN=https://your-web-host
+#   flyctl deploy
+#
+# Notes:
+#  - Keep at least 1 machine running so Socket.IO connections survive cold-starts.
+#  - JWT_SECRET, DATABASE_URL, REDIS_URL must be set as Fly secrets, NEVER inlined here.
+
+app = "zone-api"
+primary_region = "iad"
+kill_signal = "SIGINT"
+kill_timeout = 30
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  API_PORT = "4000"
+  API_HOST = "0.0.0.0"
+  API_LOG_LEVEL = "info"
+
+[[services]]
+  protocol = "tcp"
+  internal_port = 4000
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [[services.tcp_checks]]
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "5s"
+
+  [[services.http_checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "get"
+    path = "/health"
+    protocol = "http"
+
+[deploy]
+  strategy = "rolling"
