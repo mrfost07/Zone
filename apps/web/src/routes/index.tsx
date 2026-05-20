@@ -8,8 +8,10 @@ import {
 import { HomePage } from '@/features/home/HomePage';
 import { MapPage } from '@/features/map/MapPage';
 import { AboutPage } from '@/features/about/AboutPage';
+import { RoomPage } from '@/features/rooms/RoomPage';
 import { TopBar } from '@/components/layout/TopBar';
 import { StatusBar } from '@/components/layout/StatusBar';
+import { ToastViewport } from '@/components/ui/Toast';
 
 /**
  * Route tree. File-based routing is on the roadmap; we start with explicit declarations
@@ -30,6 +32,7 @@ const rootRoute = createRootRoute({
         <Outlet />
       </main>
       <StatusBar />
+      <ToastViewport />
     </div>
   ),
   notFoundComponent: () => (
@@ -53,8 +56,13 @@ const aboutRoute = createRoute({
   path: '/about',
   component: AboutPage,
 });
+const roomRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/r/$slug',
+  component: RoomPage,
+});
 
-export const routeTree = rootRoute.addChildren([homeRoute, mapRoute, aboutRoute]);
+export const routeTree = rootRoute.addChildren([homeRoute, mapRoute, aboutRoute, roomRoute]);
 
 // Re-export for tooling that needs a router instance directly.
 export const router = createRouter({ routeTree });

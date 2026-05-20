@@ -1,0 +1,93 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--glass-tint);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  animation: fadeIn var(--dur-2) var(--ease-mech);
+}
+
+.dialog {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border-radius: var(--radius-3);
+  padding: var(--space-6);
+  box-shadow: var(--elev-lifted);
+  animation: rise var(--dur-2) var(--ease-mech);
+}
+
+[data-theme='dark'] .dialog,
+:root[data-theme='auto'] .dialog {
+  /* On dark surfaces use frosted glass so the dialog feels lit, not painted on. */
+  background: rgba(24, 28, 37, 0.86);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow:
+    0 1px 1px 0 rgba(0, 0, 0, 0.4),
+    0 18px 48px -8px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-18);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  height: 28px;
+  width: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-mech), background-color var(--dur-1) var(--ease-mech);
+}
+.close:hover {
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: var(--space-1);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop, .dialog { animation: none; }
+}

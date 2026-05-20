@@ -1,16 +1,26 @@
 import { z } from 'zod';
-import { PinSchema, type Pin, type BoundingBox } from '@zone/shared';
+import {
+  ChatMessageSchema,
+  CreatePinInputSchema,
+  PinSchema,
+  SessionSchema,
+  type BoundingBox,
+  type ChatMessage,
+  type CreatePinInput,
+  type Pin,
+  type Session,
+} from '@zone/shared';
 
 /**
  * Typed API client.
  *
- * Design notes:
- * - Single source of truth for the API base URL (Vite env).
- * - All responses validated by Zod — the client refuses to consume malformed payloads,
- *   which catches API/contract drift early instead of letting it surface as runtime crashes.
- * - Cookies are sent on every request (`credentials: 'include'`) because session lives in
- *   an httpOnly cookie set by the API.
- * - Errors are normalized into `ApiError` so callers don't have to handle `Response.ok` etc.
+ * Discipline:
+ *  - Single source of truth for the API base URL (Vite env).
+ *  - Every response is parsed by a Zod schema at the boundary; the rest of the app sees
+ *    fully-typed values or a thrown `ApiError`.
+ *  - Cookies are sent on every request (`credentials: 'include'`) — session lives in an
+ *    httpOnly cookie set by the API.
+ *  - The client is *fetch only* — no socket logic here. See `lib/socket.ts`.
  */
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
@@ -26,9 +36,9 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions {
+interface RequestOptions<TBody = unknown> {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  body?: unknown;
+  body?: TBody;
   signal?: AbortSignal;
 }
 
@@ -55,23 +65,36 @@ async function request<T>(
     throw new ApiError(`Request failed: ${res.status}`, res.status, body);
   }
 
+  if (res.status === 204) return undefined as T;
+
   const json = (await res.json()) as unknown;
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
-    // Surface schema errors with context — this should never happen in production, but if it
-    // does we want it loud rather than swallowed.
     throw new ApiError('Response failed schema validation', 200, parsed.error.flatten());
   }
   return parsed.data;
 }
 
-/** Response shape for `GET /api/pins`. */
+/* -------------------------------------------------------------------------- */
+/*  Auth                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export const auth = {
+  anonymous: () =>
+    request('/api/auth/anonymous', SessionSchema, { method: 'POST' }),
+  me: () => request('/api/auth/me', SessionSchema),
+  logout: () =>
+    request('/api/auth/logout', z.object({ ok: z.boolean() }), { method: 'POST' }),
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Pins                                                                       */
+/* -------------------------------------------------------------------------- */
+
 const PinsListResponseSchema = z.object({
   pins: z.array(PinSchema),
-  /** Optional opaque cursor for pagination — null when no more pages. */
   nextCursor: z.string().nullable().optional(),
 });
-export type PinsListResponse = z.infer<typeof PinsListResponseSchema>;
 
 export interface ListPinsParams {
   bbox?: BoundingBox;
@@ -80,39 +103,134 @@ export interface ListPinsParams {
   signal?: AbortSignal;
 }
 
-/**
- * Fetch a viewport of pins. Safe to call from any route — returns an empty list if the
- * pins endpoint is not yet implemented (404), so the homepage's live preview can render
- * gracefully today.
- */
-export async function listPins(params: ListPinsParams = {}): Promise<Pin[]> {
-  const query = new URLSearchParams();
-  if (params.bbox) {
-    query.set(
-      'bbox',
-      `${params.bbox.south},${params.bbox.west},${params.bbox.north},${params.bbox.east}`,
-    );
-  }
-  if (params.roomId !== undefined && params.roomId !== null) {
-    query.set('roomId', params.roomId);
-  }
-  if (params.limit) query.set('limit', String(params.limit));
-
-  const qs = query.toString();
-  try {
-    const res = await request(
-      `/api/pins${qs ? `?${qs}` : ''}`,
-      PinsListResponseSchema,
-      { signal: params.signal },
-    );
-    return res.pins;
-  } catch (err) {
-    if (err instanceof ApiError && (err.status === 404 || err.status === 501)) {
-      // Endpoint not yet deployed — preview renders empty rather than blowing up.
-      return [];
+export const pins = {
+  async list(params: ListPinsParams = {}): Promise<Pin[]> {
+    const query = new URLSearchParams();
+    if (params.bbox) {
+      query.set(
+        'bbox',
+        `${params.bbox.south},${params.bbox.west},${params.bbox.north},${params.bbox.east}`,
+      );
     }
-    throw err;
-  }
-}
+    if (params.roomId !== undefined && params.roomId !== null) query.set('roomId', params.roomId);
+    if (params.limit) query.set('limit', String(params.limit));
 
+    const qs = query.toString();
+    try {
+      const res = await request(
+        `/api/pins${qs ? `?${qs}` : ''}`,
+        PinsListResponseSchema,
+        { signal: params.signal },
+      );
+      return res.pins;
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 501)) return [];
+      throw err;
+    }
+  },
+
+  create(input: CreatePinInput): Promise<Pin> {
+    // Validate before sending — fail fast in the client too.
+    CreatePinInputSchema.parse(input);
+    return request('/api/pins', PinSchema, { method: 'POST', body: input });
+  },
+
+  remove(id: string): Promise<{ ok: boolean }> {
+    return request(`/api/pins/${encodeURIComponent(id)}`, z.object({ ok: z.boolean() }), {
+      method: 'DELETE',
+    });
+  },
+
+  updateNote(id: string, text: string): Promise<Pin> {
+    return request(`/api/pins/${encodeURIComponent(id)}`, PinSchema, {
+      method: 'PATCH',
+      body: { text },
+    });
+  },
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Chat                                                                       */
+/* -------------------------------------------------------------------------- */
+
+const ChatHistorySchema = z.object({ messages: z.array(ChatMessageSchema) });
+
+export const chat = {
+  async history(roomId: string | null = null, limit = 50): Promise<ChatMessage[]> {
+    const q = new URLSearchParams();
+    if (roomId) q.set('roomId', roomId);
+    q.set('limit', String(limit));
+    try {
+      const res = await request(`/api/chat/history?${q.toString()}`, ChatHistorySchema);
+      return res.messages;
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 501)) return [];
+      throw err;
+    }
+  },
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Rooms                                                                      */
+/* -------------------------------------------------------------------------- */
+
+const RoomSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  isPublic: z.boolean(),
+  ownerId: z.string(),
+  createdAt: z.string().datetime(),
+});
+export type Room = z.infer<typeof RoomSchema>;
+
+export const rooms = {
+  create(slug: string, isPublic = false): Promise<Room> {
+    return request('/api/rooms', RoomSchema, { method: 'POST', body: { slug, isPublic } });
+  },
+  get(slug: string): Promise<Room> {
+    return request(`/api/rooms/${encodeURIComponent(slug)}`, RoomSchema);
+  },
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Media                                                                      */
+/* -------------------------------------------------------------------------- */
+
+const GiphyHitsSchema = z.object({
+  hits: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      width: z.number(),
+      height: z.number(),
+      mp4Url: z.string().url(),
+      previewUrl: z.string().url(),
+    }),
+  ),
+});
+export type GiphyHit = z.infer<typeof GiphyHitsSchema>['hits'][number];
+
+const OEmbedSchema = z.object({
+  provider: z.enum(['youtube', 'spotify']),
+  embedId: z.string(),
+});
+
+export const media = {
+  giphy(q: string, limit = 18): Promise<GiphyHit[]> {
+    const qs = new URLSearchParams({ q, limit: String(limit) }).toString();
+    return request(`/api/media/giphy?${qs}`, GiphyHitsSchema).then((r) => r.hits);
+  },
+  oembed(url: string): Promise<{ provider: 'youtube' | 'spotify'; embedId: string }> {
+    return request(`/api/media/oembed?url=${encodeURIComponent(url)}`, OEmbedSchema);
+  },
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Re-exports                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export type { Session, Pin, ChatMessage };
 export const apiBaseUrl = API_URL;
+
+// Backward-compat for the live preview map shipped in PR #2.
+export const listPins = pins.list;

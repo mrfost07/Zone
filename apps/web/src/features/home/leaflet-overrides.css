@@ -68,3 +68,43 @@
   margin: 0;
   word-break: break-word;
 }
+
+.zone-pin-popup__emoji {
+  font-size: 32px;
+  line-height: 1;
+  text-align: center;
+  padding: 4px 0;
+}
+
+.zone-pin-popup__embed,
+.zone-pin-popup__gif {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  border-radius: var(--radius-1);
+  background: var(--ink-900);
+}
+
+.zone-pin-popup__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.zone-pin-popup__action {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-500);
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-1);
+}
+.zone-pin-popup__action:hover {
+  color: var(--danger);
+  background: rgba(168, 51, 26, 0.08);
+}

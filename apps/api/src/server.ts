@@ -1,27 +1,58 @@
 import Fastify from 'fastify';
+import { randomUUID } from 'node:crypto';
 import { env } from './lib/env.js';
 import { loggerConfig } from './lib/logger.js';
 import { registerSecurity } from './plugins/security.js';
 import { registerAuth } from './plugins/auth.js';
+import { registerPrisma } from './plugins/prisma.js';
+import { registerBroadcaster } from './plugins/broadcaster.js';
+import { registerRealtime } from './plugins/realtime.js';
+import { registerErrorMapper } from './plugins/error-mapper.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { pinRoutes } from './modules/pins/routes.js';
+import { chatRoutes } from './modules/chat/routes.js';
+import { roomRoutes } from './modules/rooms/routes.js';
+import { mediaRoutes } from './modules/media/routes.js';
+
+interface BuildOptions {
+  /** Skip Socket.IO for tests that exercise HTTP only. */
+  skipRealtime?: boolean;
+}
 
 /**
  * Application factory. Returned instance is unbound — the caller decides whether to
- * `listen()` (process entry) or attach to a test harness (vitest).
+ * `listen()` (process entry) or attach to a test harness.
  */
-export async function buildApp() {
+export async function buildApp(opts: BuildOptions = {}) {
   const app = Fastify({
     logger: loggerConfig,
     trustProxy: env.NODE_ENV === 'production',
-    bodyLimit: 1024 * 1024, // 1 MB — pins are small; large uploads go through dedicated routes
+    bodyLimit: 1024 * 1024,
+    // Stable, prefix-tagged request ids — readable in logs and safe to include in error
+    // responses so users can reference them when filing bug reports.
+    genReqId: () => `req_${randomUUID()}`,
+    requestIdHeader: 'x-request-id',
   });
 
+  await registerErrorMapper(app);
   await registerSecurity(app);
   await registerAuth(app);
+  await registerPrisma(app);
+  await registerBroadcaster(app);
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(pinRoutes);
+  await app.register(chatRoutes);
+  await app.register(roomRoutes);
+  await app.register(mediaRoutes);
+
+  if (!opts.skipRealtime) {
+    // Realtime depends on Prisma + broadcaster decoration above and on `app.server`,
+    // so it is registered last after all routes are bound.
+    await app.register(registerRealtime);
+  }
 
   return app;
 }
@@ -45,7 +76,6 @@ async function main() {
   }
 }
 
-// Only run when executed directly (not when imported by tests).
 const isMain = import.meta.url === `file://${process.argv[1]}`;
 if (isMain) {
   void main();
