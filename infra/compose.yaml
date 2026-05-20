@@ -1,0 +1,68 @@
+name: zone-dev
+
+# Local development stack. Brings up postgres (with PostGIS), redis, and the api.
+# The web app runs on the host via `pnpm --filter @zone/web dev` for fast HMR.
+#
+# Usage:
+#   docker compose -f infra/compose.yaml up -d
+#   pnpm --filter @zone/api prisma:migrate
+#   pnpm dev
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zone
+      POSTGRES_PASSWORD: zone
+      POSTGRES_DB: zone
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U zone -d zone']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    profiles: ['full']  # Opt-in: `docker compose --profile full up`
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      API_PORT: 4000
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://zone:zone@postgres:5432/zone?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-only-secret-must-be-at-least-32-chars-long
+      CORS_ORIGIN: http://localhost:5173
+    ports:
+      - '4000:4000'
+
+volumes:
+  postgres-data:
+  redis-data:

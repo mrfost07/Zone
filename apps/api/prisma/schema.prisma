@@ -1,0 +1,108 @@
+// Prisma schema for Zone.
+// Spatial indexes (PostGIS) are added via raw migration SQL — Prisma supports the column type
+// but indexes of type Gist on `geography` need to be created manually in a migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  handle       String    @unique
+  email        String?   @unique
+  passwordHash String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  pins     Pin[]
+  messages Message[]
+  rooms    Room[]    @relation("RoomOwner")
+  reports  Report[]  @relation("ReportReporter")
+  reactions Reaction[]
+}
+
+model Room {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  ownerId   String
+  owner     User     @relation("RoomOwner", fields: [ownerId], references: [id])
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  pins     Pin[]
+  messages Message[]
+
+  @@index([ownerId])
+}
+
+enum PinType {
+  NOTE
+  SONG
+  GIF
+  EMOJI
+}
+
+model Pin {
+  id        String   @id @default(cuid())
+  type      PinType
+  lat       Float
+  lng       Float
+  // Geometry column is created by raw SQL in a migration (see migrations/).
+  // Kept here only so Prisma is aware of the column name when reading back.
+  // geom    Unsupported("geography(Point,4326)")
+  payload   Json
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  roomId    String?
+  room      Room?    @relation(fields: [roomId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime?
+  deletedAt DateTime?
+
+  reactions Reaction[]
+  reports   Report[]
+
+  @@index([roomId, createdAt])
+  @@index([authorId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  roomId    String?
+  room      Room?    @relation(fields: [roomId], references: [id])
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String   @db.VarChar(500)
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+
+  @@index([roomId, createdAt])
+}
+
+model Reaction {
+  pinId  String
+  pin    Pin    @relation(fields: [pinId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+  kind   String
+
+  @@id([pinId, userId, kind])
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  pinId      String
+  pin        Pin      @relation(fields: [pinId], references: [id])
+  reporterId String
+  reporter   User     @relation("ReportReporter", fields: [reporterId], references: [id])
+  reason     String   @db.VarChar(280)
+  createdAt  DateTime @default(now())
+  resolvedAt DateTime?
+}

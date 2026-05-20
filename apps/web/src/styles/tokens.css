@@ -1,0 +1,159 @@
+/*
+ * Design tokens — the single source of truth for the Zone visual language.
+ * "Tactile Pixel": modern pixel + restrained skeuomorphism.
+ *
+ * Discipline:
+ *  - One accent color (vermillion). No random gradients.
+ *  - Strict 4px spacing grid.
+ *  - Three radii only: 0, 2px, 12px.
+ *  - Layered shadows (key + ambient + rim) — never a single fuzzy drop shadow.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Ink (text + dark surfaces) */
+  --ink-900: #0e1014;
+  --ink-700: #262a33;
+  --ink-500: #5a6072;
+  --ink-300: #8a91a0;
+
+  /* Paper (warm light surface) */
+  --paper-50: #f7f5ef;
+  --paper-100: #edeae0;
+  --paper-200: #d9d4c4;
+
+  /* Metal (chrome / button material) */
+  --metal-300: #c8cdd6;
+  --metal-500: #8a91a0;
+  --metal-700: #3e4554;
+
+  /* Glass (modal / overlay) */
+  --glass-tint: rgba(20, 24, 32, 0.62);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+
+  /* Accent — single, deliberate */
+  --accent: #e94e2b;
+  --accent-deep: #a8331a;
+  --accent-soft: rgba(233, 78, 43, 0.12);
+
+  /* Semantic */
+  --success: #2e7d5b;
+  --warn: #c9a227;
+  --danger: #a8331a;
+
+  /* Lines / dividers */
+  --grid-line: rgba(0, 0, 0, 0.06);
+  --hairline: rgba(0, 0, 0, 0.1);
+
+  /* Surface roles (light theme defaults) */
+  --surface-page: var(--paper-50);
+  --surface-raised: #ffffff;
+  --surface-sunken: var(--paper-100);
+  --surface-inverse: var(--ink-900);
+  --text-primary: var(--ink-900);
+  --text-secondary: var(--ink-700);
+  --text-tertiary: var(--ink-500);
+  --text-on-accent: #ffffff;
+  --text-on-inverse: var(--paper-50);
+
+  /* Spacing — strict 4px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radii */
+  --radius-0: 0;
+  --radius-1: 2px;
+  --radius-3: 12px;
+
+  /* Type scale (px, line-height) */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+  --text-10: 0.625rem; /* 10px - HUD labels */
+  --text-12: 0.75rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-18: 1.125rem;
+  --text-24: 1.5rem;
+  --text-32: 2rem;
+  --text-40: 2.5rem;
+  --text-64: 4rem;
+
+  /* Elevation — layered shadows (key + ambient + rim).
+     Never edit individual values; pick a named layer. */
+  --elev-flat: none;
+  --elev-raised:
+    0 1px 0 0 var(--metal-300) inset,
+    0 -1px 0 0 var(--metal-700) inset,
+    0 1px 2px 0 rgba(14, 16, 20, 0.18);
+  --elev-pressed:
+    0 1px 0 0 var(--metal-700) inset,
+    0 -1px 0 0 var(--metal-300) inset,
+    0 1px 0 0 rgba(14, 16, 20, 0.06);
+  --elev-floating:
+    0 1px 1px 0 rgba(14, 16, 20, 0.06),
+    0 4px 12px -2px rgba(14, 16, 20, 0.12),
+    0 0 0 1px var(--hairline);
+  --elev-lifted:
+    0 1px 1px 0 rgba(14, 16, 20, 0.08),
+    0 12px 32px -8px rgba(14, 16, 20, 0.28),
+    0 0 0 1px var(--glass-edge) inset;
+
+  /* Motion */
+  --ease-mech: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+
+  /* Focus */
+  --focus-ring: 0 0 0 2px var(--surface-page), 0 0 0 4px var(--accent);
+}
+
+[data-theme='dark'],
+:root[data-theme='auto'] {
+  /* dark by default when auto */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    --surface-page: var(--ink-900);
+    --surface-raised: #181c25;
+    --surface-sunken: #0a0c10;
+    --surface-inverse: var(--paper-50);
+    --text-primary: var(--paper-50);
+    --text-secondary: #b9bdc8;
+    --text-tertiary: #8a91a0;
+    --text-on-inverse: var(--ink-900);
+    --grid-line: rgba(255, 255, 255, 0.04);
+    --hairline: rgba(255, 255, 255, 0.08);
+  }
+}
+
+[data-theme='dark'] {
+  --surface-page: var(--ink-900);
+  --surface-raised: #181c25;
+  --surface-sunken: #0a0c10;
+  --surface-inverse: var(--paper-50);
+  --text-primary: var(--paper-50);
+  --text-secondary: #b9bdc8;
+  --text-tertiary: #8a91a0;
+  --text-on-inverse: var(--ink-900);
+  --grid-line: rgba(255, 255, 255, 0.04);
+  --hairline: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}

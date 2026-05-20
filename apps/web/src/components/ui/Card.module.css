@@ -1,0 +1,29 @@
+.card {
+  border-radius: var(--radius-3);
+  padding: var(--space-6);
+  color: var(--text-primary);
+}
+
+.m_paper {
+  background: var(--paper-50);
+  color: var(--ink-900); /* paper is warm — keep text dark even in dark theme */
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.6) inset,
+    0 12px 28px -12px rgba(60, 40, 20, 0.18),
+    0 0 0 1px rgba(60, 40, 20, 0.06);
+}
+
+.m_glass {
+  background: var(--glass-tint);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  color: var(--paper-50);
+  box-shadow: var(--elev-lifted);
+}
+
+.m_flat {
+  background: var(--surface-sunken);
+  box-shadow:
+    0 1px 0 0 var(--hairline) inset,
+    0 -1px 0 0 var(--hairline) inset;
+}

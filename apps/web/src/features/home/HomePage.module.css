@@ -1,0 +1,160 @@
+/* Hero ------------------------------------------------------------------ */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-16) var(--space-12);
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 8px 8px;
+  background-position: -1px -1px;
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.title {
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  line-height: 1.05;
+  margin: 0 0 var(--space-6);
+  color: var(--text-primary);
+}
+
+.sub {
+  margin: 0 0 var(--space-8);
+  max-width: 44ch;
+  font-size: var(--text-18);
+  color: var(--text-secondary);
+}
+
+.ctas {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.secondaryCta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-weight: 500;
+  font-size: var(--text-14);
+}
+.arrow {
+  font-family: var(--font-mono);
+  transition: transform var(--dur-1) var(--ease-mech);
+}
+.secondaryCta:hover .arrow { transform: translateX(2px); }
+
+.heroVisual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.hudCounter {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  color: var(--text-tertiary);
+}
+.count { color: var(--text-primary); }
+
+/* Section shared --------------------------------------------------------- */
+.sectionTitle {
+  font-size: var(--text-32);
+  margin-bottom: var(--space-8);
+  color: var(--text-primary);
+}
+
+/* Cards section ---------------------------------------------------------- */
+.cards {
+  padding: var(--space-16) var(--space-12);
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-6);
+}
+.objectCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 240px;
+}
+.cardKind {
+  font-family: var(--font-mono);
+  font-size: var(--text-10);
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+/* Preview ---------------------------------------------------------------- */
+.preview {
+  padding: var(--space-16) var(--space-12);
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+.previewFrame {
+  position: relative;
+  height: 360px;
+  border-radius: var(--radius-3);
+  background: var(--surface-sunken);
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--space-6);
+  box-shadow: 0 0 0 1px var(--hairline) inset;
+}
+
+/* Principles ------------------------------------------------------------- */
+.principles {
+  padding: var(--space-16) var(--space-12);
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+.principleGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-6);
+}
+.principleHead {
+  font-family: var(--font-sans);
+  font-size: var(--text-16);
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+.principleBody {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-14);
+}
+
+/* Responsive ------------------------------------------------------------- */
+@media (max-width: 880px) {
+  .hero { grid-template-columns: 1fr; padding: var(--space-12) var(--space-6); }
+  .cards, .preview, .principles { padding: var(--space-12) var(--space-6); }
+  .cardGrid { grid-template-columns: 1fr 1fr; }
+  .principleGrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .cardGrid { grid-template-columns: 1fr; }
+}

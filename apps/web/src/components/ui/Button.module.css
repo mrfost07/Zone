@@ -1,0 +1,91 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-1);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--dur-1) var(--ease-mech),
+    box-shadow var(--dur-1) var(--ease-mech),
+    background-color var(--dur-1) var(--ease-mech),
+    color var(--dur-1) var(--ease-mech);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.block {
+  width: 100%;
+}
+
+/* Sizes */
+.s_sm {
+  height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-14);
+}
+.s_md {
+  height: 40px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-14);
+}
+.s_lg {
+  height: 48px;
+  padding: 0 var(--space-6);
+  font-size: var(--text-16);
+}
+
+/* Variant: metal — milled aluminum key. */
+.v_metal {
+  color: var(--text-primary);
+  background: linear-gradient(180deg, #f3f4f7 0%, #d8dce4 100%);
+  box-shadow: var(--elev-raised);
+}
+.v_metal:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #dfe3eb 100%);
+}
+.v_metal:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--elev-pressed);
+}
+
+/* Variant: ghost — transparent until hovered. */
+.v_ghost {
+  color: var(--text-secondary);
+  background: transparent;
+  box-shadow: 0 0 0 1px transparent inset;
+}
+.v_ghost:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+  box-shadow: 0 0 0 1px var(--hairline) inset;
+}
+.v_ghost:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Variant: accent — single bold action per screen. */
+.v_accent {
+  color: var(--text-on-accent);
+  background: var(--accent);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.18) inset,
+    0 -1px 0 0 var(--accent-deep) inset,
+    0 1px 2px 0 rgba(14, 16, 20, 0.24);
+}
+.v_accent:hover:not(:disabled) {
+  background: #f15a38;
+}
+.v_accent:active:not(:disabled) {
+  transform: translateY(1px);
+  background: var(--accent-deep);
+  box-shadow:
+    0 1px 0 0 var(--accent-deep) inset,
+    0 -1px 0 0 rgba(255, 255, 255, 0.12) inset;
+}
