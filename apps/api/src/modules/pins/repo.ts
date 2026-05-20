@@ -136,6 +136,28 @@ export class PinRepository {
     return result === 1;
   }
 
+  /**
+   * Toggle a reaction on a pin. Returns the new reaction count for that kind, so the
+   * caller can broadcast a stable snapshot rather than emitting +1/-1 deltas.
+   */
+  async toggleReaction(pinId: string, userId: string, kind: string): Promise<number> {
+    // INSERT … ON CONFLICT DO NOTHING returns rows affected: 1 if added, 0 if existed.
+    const inserted = await this.prisma.$executeRaw`
+      INSERT INTO "Reaction" ("pinId","userId","kind") VALUES (${pinId}, ${userId}, ${kind})
+      ON CONFLICT ("pinId","userId","kind") DO NOTHING
+    `;
+    if (inserted === 0) {
+      // Existed -> remove (toggle off).
+      await this.prisma.$executeRaw`
+        DELETE FROM "Reaction" WHERE "pinId" = ${pinId} AND "userId" = ${userId} AND "kind" = ${kind}
+      `;
+    }
+    const rows = await this.prisma.$queryRaw<{ count: bigint }[]>`
+      SELECT COUNT(*)::bigint AS count FROM "Reaction" WHERE "pinId" = ${pinId} AND "kind" = ${kind}
+    `;
+    return Number(rows[0]?.count ?? 0);
+  }
+
   async softDelete(id: string, requesterId: string): Promise<boolean> {
     const result = await this.prisma.$executeRaw`
       UPDATE "Pin" SET "deletedAt" = NOW(), "updatedAt" = NOW()

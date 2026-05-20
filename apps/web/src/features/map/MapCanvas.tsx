@@ -37,6 +37,7 @@ export function MapCanvas({ onMapClick }: Props) {
   const loadViewport = usePins((s) => s.loadViewport);
   const subscribePins = usePins((s) => s.subscribe);
   const removePin = usePins((s) => s.remove);
+  const reactPin = usePins((s) => s.react);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -88,6 +89,7 @@ export function MapCanvas({ onMapClick }: Props) {
 
   // Reconcile markers against pin state.
   const pinList = usePins((s) => s.list());
+  const reactions = usePins((s) => s.reactions);
   useEffect(() => {
     const layer = layerRef.current;
     if (!layer) return;
@@ -95,12 +97,23 @@ export function MapCanvas({ onMapClick }: Props) {
     for (const pin of pinList) {
       seen.add(pin.id);
       const existing = markersRef.current.get(pin.id);
+      const pinReactions = reactions.get(pin.id) ?? {};
       if (!existing) {
-        const m = renderPinMarker(pin, { onDelete: (id) => void removePin(id) });
+        const m = renderPinMarker(pin, {
+          onDelete: (id) => void removePin(id),
+          onReact: (id, kind) => void reactPin(id, kind),
+          onReport: (id) => {
+            const reason = window.prompt('Why are you reporting this pin?');
+            if (!reason) return;
+            void import('@/lib/api').then(({ pins }) => pins.report(id, reason));
+          },
+          reactions: pinReactions,
+        });
         m.addTo(layer);
         markersRef.current.set(pin.id, m);
       } else {
         existing.update(pin);
+        existing.updateReactions(pinReactions);
       }
     }
     // Remove markers for pins that left the viewport.
@@ -110,7 +123,7 @@ export function MapCanvas({ onMapClick }: Props) {
         markersRef.current.delete(id);
       }
     }
-  }, [pinList, removePin]);
+  }, [pinList, reactions, removePin, reactPin]);
 
   return <div ref={containerRef} className="zone-map-canvas" />;
 }

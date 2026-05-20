@@ -127,6 +127,9 @@ export async function registerRealtime(app: FastifyInstance): Promise<void> {
     broadcastPinDelete: (pinId: string) => {
       io.to(GLOBAL_ROOM).emit(SOCKET_EVENTS.PIN_DELETE, { id: pinId });
     },
+    broadcastPinReaction: (pinId: string, kind: string, count: number) => {
+      io.emit(SOCKET_EVENTS.PIN_REACTION, { id: pinId, kind, count });
+    },
     broadcastChatMessage: (msg: ChatMessage) => {
       const target = msg.roomId ? roomKey(msg.roomId) : GLOBAL_ROOM;
       io.to(target).emit(SOCKET_EVENTS.CHAT_NEW, msg);

@@ -160,6 +160,22 @@ export const pins = {
       body: { text },
     });
   },
+
+  react(id: string, kind: string) {
+    return request(
+      `/api/pins/${encodeURIComponent(id)}/react`,
+      z.object({ id: z.string(), kind: z.string(), count: z.number().int().nonnegative() }),
+      { method: 'POST', body: { kind } },
+    );
+  },
+
+  report(id: string, reason: string) {
+    return request(
+      `/api/pins/${encodeURIComponent(id)}/report`,
+      z.object({ ok: z.boolean() }),
+      { method: 'POST', body: { reason } },
+    );
+  },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -235,6 +251,32 @@ export const media = {
   },
   oembed(url: string): Promise<{ provider: 'youtube' | 'spotify'; embedId: string }> {
     return request(`/api/media/oembed?url=${encodeURIComponent(url)}`, OEmbedSchema);
+  },
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Moderation                                                                 */
+/* -------------------------------------------------------------------------- */
+
+import { QueueResponseSchema, type QueueItem } from '@/features/moderation/types';
+
+export const moderation = {
+  queue(): Promise<QueueItem[]> {
+    return request('/api/moderation/queue', QueueResponseSchema).then((r) => r.items);
+  },
+  hide(pinId: string) {
+    return request(
+      `/api/moderation/pins/${encodeURIComponent(pinId)}/hide`,
+      z.object({ ok: z.boolean() }),
+      { method: 'POST' },
+    );
+  },
+  restore(pinId: string) {
+    return request(
+      `/api/moderation/pins/${encodeURIComponent(pinId)}/restore`,
+      z.object({ ok: z.boolean() }),
+      { method: 'POST' },
+    );
   },
 };
 

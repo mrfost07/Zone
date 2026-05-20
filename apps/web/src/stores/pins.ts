@@ -9,6 +9,8 @@ import { solveFreshChallenge } from '@/lib/captcha';
 interface PinsState {
   /** Pins in the current viewport, keyed by id for cheap dedupe on socket events. */
   byId: Map<string, Pin>;
+  /** Reaction counts keyed by pinId then by kind. */
+  reactions: Map<string, Record<string, number>>;
   loading: boolean;
   error: string | null;
 
@@ -22,6 +24,7 @@ interface PinsState {
   /** Create a pin (optimistic insert + server confirmation). */
   create: (input: CreatePinInput) => Promise<Pin>;
   remove: (id: string) => Promise<void>;
+  react: (id: string, kind: string) => Promise<void>;
 
   /** Subscribe to realtime pin events. Returns an unsubscribe fn. */
   subscribe: () => () => void;
@@ -32,6 +35,7 @@ interface PinsState {
 
 export const usePins = create<PinsState>((set, get) => ({
   byId: new Map(),
+  reactions: new Map(),
   loading: false,
   error: null,
   roomId: null,
@@ -79,6 +83,14 @@ export const usePins = create<PinsState>((set, get) => ({
     set({ byId: next });
   },
 
+  async react(id, kind) {
+    const res = await pinsApi.react(id, kind);
+    const nextReactions = new Map(get().reactions);
+    const prev = nextReactions.get(id) ?? {};
+    nextReactions.set(id, { ...prev, [res.kind]: res.count });
+    set({ reactions: nextReactions });
+  },
+
   subscribe() {
     const sock = getSocket();
 
@@ -97,15 +109,23 @@ export const usePins = create<PinsState>((set, get) => ({
       next.delete(payload.id);
       set({ byId: next });
     };
+    const onReaction = (payload: { id: string; kind: string; count: number }) => {
+      const next = new Map(get().reactions);
+      const prev = next.get(payload.id) ?? {};
+      next.set(payload.id, { ...prev, [payload.kind]: payload.count });
+      set({ reactions: next });
+    };
 
     sock.on(SOCKET_EVENTS.PIN_NEW, onNew);
     sock.on(SOCKET_EVENTS.PIN_UPDATE, onUpdate);
     sock.on(SOCKET_EVENTS.PIN_DELETE, onDelete);
+    sock.on(SOCKET_EVENTS.PIN_REACTION, onReaction);
 
     return () => {
       sock.off(SOCKET_EVENTS.PIN_NEW, onNew);
       sock.off(SOCKET_EVENTS.PIN_UPDATE, onUpdate);
       sock.off(SOCKET_EVENTS.PIN_DELETE, onDelete);
+      sock.off(SOCKET_EVENTS.PIN_REACTION, onReaction);
     };
   },
 

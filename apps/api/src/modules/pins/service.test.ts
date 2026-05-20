@@ -46,8 +46,9 @@ describe('PinService.create', () => {
       lng: 0,
       payload: { type: 'NOTE', text: '<b>hi</b> <script>x</script>' },
     });
-    const args = spy.mock.calls[0]![0];
-    expect(args.payload).toEqual({ type: 'NOTE', text: 'hi' });
+    const call = spy.mock.calls[0];
+    expect(call).toBeDefined();
+    expect(call?.[0]?.payload).toEqual({ type: 'NOTE', text: 'hi' });
   });
 
   it('rejects non-Giphy GIF mp4 urls (SSRF defense)', async () => {

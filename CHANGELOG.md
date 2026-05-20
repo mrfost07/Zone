@@ -4,6 +4,20 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [Unreleased]
 
+### Added — reactions, moderator UI, audit fixes (PR #5)
+
+- **Reactions on pins.** Five allowlisted kinds (`heart`/`fire`/`eyes`/`star`/`laugh`). `POST /api/pins/:id/react` toggles the user's reaction in a single transaction (insert + on-conflict delete) and returns the new total, so realtime broadcasts are stable snapshots rather than +1/-1 deltas. Web client adds a reaction strip to the pin popup; live counts arrive via the new `pin:reaction` Socket.IO event.
+- **Report-from-popup.** A small `report` action sits next to `delete` in every pin popup. The reason is captured via a native prompt and submitted through the existing `/api/pins/:id/report` endpoint (added in PR #4 but had no UI surface).
+- **Moderator UI** at `/moderation`. Loads the existing `GET /api/moderation/queue`, lists open reports with the latest reason, the author handle, and a relative timestamp; one-click `Hide` / `Restore` per item. Renders an explicit 403 surface for non-moderator visitors. Same Tactile-Pixel material language as the rest of the app — paper rows on the page background, mono HUD eyebrows, accent-only on report counts and primary actions.
+
+### Fixed — strict-mode audit pass
+
+- **`POST /api/pins` rejected anonymous users.** The handler passed the captcha-bearing body straight to `CreatePinInputSchema.safeParse(...)`, which is `.strict()` and would have failed on the unknown `captcha` key. Now we destructure the captcha out before validation so anonymous pin creation actually works end-to-end.
+- **Pin-service test under `noUncheckedIndexedAccess`.** `spy.mock.calls[0]![0]` was over-asserting; replaced with an explicit `expect(call).toBeDefined()` + optional chain.
+- **Pino logger config typing.** Annotated `loggerConfig` as `LoggerOptions` so Fastify's `FastifyServerOptions.logger` accepts the union of dev (transport) and prod (redact) shapes without the type narrowing pulling in only one branch.
+
+## [0.3.0-finish-it]
+
 ### Added — finishing pass (PR #4)
 
 - **PoW captcha** for anonymous pin creation. `GET /api/captcha/challenge` issues a single-use challenge; the client iterates SHA-256 nonces until the digest starts with N hex zeros (difficulty 4 by default ≈ <100ms on a phone). Server verifies in O(1) and the challenge is consumed atomically. Friction without third-party trackers, no telemetry.
@@ -16,11 +30,6 @@ All notable changes to this project will be documented here. The format follows 
 - **Tests**: `pow.test.ts` (issues + verifies + single-use + malformed-input), `spam-guard.test.ts` (burst, geo, per-user isolation).
 
 ### Changed
-
-- `apps/api/src/lib/sanitize.ts` — replaced the namespace-style `DOMPurify.Config` annotation with a literal that doesn't depend on the type re-export.
-- `apps/api/src/plugins/realtime.ts` — `io.use` callback no longer returns the `next()` value (Socket.IO middleware expects `void`).
-- `apps/api/src/modules/pins/routes.ts` — moved `BboxQueryStringSchema` above its first use; dropped the unused `_useSchema` placeholder.
-- Removed an unused `Socket` type import from `realtime.ts`.
 
 ## [0.2.0-complete-app]
 
